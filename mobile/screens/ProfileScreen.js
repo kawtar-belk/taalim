@@ -12,7 +12,6 @@ export default function ProfileScreen({ navigation }) {
 
   async function handleLogout() {
     await clearSession();
-    // Retour à l'écran de connexion (on vide l'historique de navigation)
     navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Login' }] }));
   }
 
@@ -24,6 +23,12 @@ export default function ProfileScreen({ navigation }) {
       <Text style={styles.name}>{user ? user.full_name : ''}</Text>
       <Text style={styles.role}>{user ? (user.role === 'teacher' ? 'أستاذ' : 'تلميذ') : ''}</Text>
       <Text style={styles.email}>{user ? user.email : ''}</Text>
+
+      {user && user.role === 'teacher' ? (
+        <TouchableOpacity style={styles.addLesson} onPress={() => navigation.navigate('AddLesson')}>
+          <Text style={styles.addLessonText}>+ إضافة درس</Text>
+        </TouchableOpacity>
+      ) : null}
 
       <TouchableOpacity style={styles.logout} onPress={handleLogout}>
         <Text style={styles.logoutText}>تسجيل الخروج</Text>
@@ -42,8 +47,10 @@ const styles = StyleSheet.create({
   name: { fontSize: 22, fontWeight: 'bold', marginTop: 14 },
   role: { color: '#0F6B7A', marginTop: 4, fontWeight: '600' },
   email: { color: '#6B7280', marginTop: 4 },
+  addLesson: { marginTop: 30, backgroundColor: '#0F6B7A', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 40 },
+  addLessonText: { color: '#fff', fontWeight: 'bold' },
   logout: {
-    marginTop: 40, borderWidth: 1, borderColor: '#DC2626', borderRadius: 12,
+    marginTop: 20, borderWidth: 1, borderColor: '#DC2626', borderRadius: 12,
     paddingVertical: 12, paddingHorizontal: 40,
   },
   logoutText: { color: '#DC2626', fontWeight: 'bold' },

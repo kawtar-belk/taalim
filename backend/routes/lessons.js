@@ -95,5 +95,39 @@ router.post('/lessons', requireAuth, requireRole('teacher'), async (req, res) =>
     res.status(500).json({ message: 'Erreur du serveur' });
   }
 });
+// ---------- LEÇON TERMINÉE ? ----------
+router.get('/lessons/:id/progress', requireAuth, async (req, res) => {
+  try {
+    const r = await pool.query(
+      'SELECT 1 FROM lesson_progress WHERE user_id = $1 AND lesson_id = $2',
+      [req.user.id, req.params.id]
+    );
+    res.json({ completed: r.rows.length > 0 });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Erreur du serveur' });
+  }
+});
 
+// ---------- MARQUER TERMINÉE / ANNULER (bascule) ----------
+router.post('/lessons/:id/progress', requireAuth, async (req, res) => {
+  try {
+    const del = await pool.query(
+      'DELETE FROM lesson_progress WHERE user_id = $1 AND lesson_id = $2',
+      [req.user.id, req.params.id]
+    );
+    let completed = false;
+    if (del.rowCount === 0) {
+      await pool.query(
+        'INSERT INTO lesson_progress (user_id, lesson_id) VALUES ($1, $2)',
+        [req.user.id, req.params.id]
+      );
+      completed = true;
+    }
+    res.json({ completed });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Erreur du serveur' });
+  }
+});
 module.exports = router;

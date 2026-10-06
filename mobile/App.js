@@ -9,7 +9,9 @@ import RegisterScreen from './screens/RegisterScreen';
 import SubjectsScreen from './screens/SubjectsScreen';
 import LessonsScreen from './screens/LessonsScreen';
 import LessonDetailScreen from './screens/LessonDetailScreen';
-
+import AddLessonScreen from './screens/AddLessonScreen';
+import NewPostScreen from './screens/NewPostScreen';
+import CommentsScreen from './screens/CommentsScreen';
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -39,6 +41,9 @@ export default function App() {
         <Stack.Screen name="Subjects" component={SubjectsScreen} />
         <Stack.Screen name="Lessons" component={LessonsScreen} />
         <Stack.Screen name="LessonDetail" component={LessonDetailScreen} />
+        <Stack.Screen name="AddLesson" component={AddLessonScreen} />
+        <Stack.Screen name="NewPost" component={NewPostScreen} />
+        <Stack.Screen name="Comments" component={CommentsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

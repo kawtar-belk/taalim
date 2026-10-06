@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../config';
+import { getSession } from '../auth';
 
-// Raccourcis de la page d'accueil
 const shortcuts = [
   { id: 1, label: 'الدروس', icon: 'book-outline', color: '#F59E0B', tab: 'Levels' },
   { id: 2, label: 'الأساتذة', icon: 'people-outline', color: '#10B981', tab: 'Teachers' },
@@ -12,15 +13,36 @@ const shortcuts = [
 ];
 
 export default function HomeScreen({ navigation }) {
-  const [lessons, setLessons] = useState([]);
+  const [posts, setPosts] = useState([]);
+  const [user, setUser] = useState(null);
 
-  // Derniers cours publiés
-  useEffect(() => {
-    fetch(`${API_URL}/lessons`)
-      .then((res) => res.json())
-      .then((data) => setLessons(data.slice(-5).reverse()))
-      .catch(() => {});
-  }, []);
+  async function loadPosts() {
+    const { token, user } = await getSession();
+    setUser(user);
+    try {
+      const res = await fetch(`${API_URL}/posts`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      setPosts(await res.json());
+    } catch (e) {}
+  }
+
+  // Recharge à chaque fois qu'on revient sur l'écran
+  useFocusEffect(useCallback(() => { loadPosts(); }, []));
+
+  async function toggleLike(post) {
+    const { token } = await getSession();
+    try {
+      const res = await fetch(`${API_URL}/posts/${post.id}/like`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      setPosts(posts.map((p) =>
+        p.id === post.id ? { ...p, liked: data.liked, likes_count: data.likes_count } : p
+      ));
+    } catch (e) {}
+  }
 
   return (
     <View style={styles.container}>
@@ -64,19 +86,42 @@ export default function HomeScreen({ navigation }) {
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>أحدث الدروس</Text>
-        {lessons.length === 0 ? (
-          <Text style={styles.empty}>لا توجد دروس بعد</Text>
-        ) : (
-          lessons.map((l) => (
-            <TouchableOpacity
-              key={l.id}
-              style={styles.card}
-              onPress={() => navigation.navigate('LessonDetail', { lessonId: l.id })}
-            >
-              <Text style={styles.cardTitle}>{l.title}</Text>
-              {l.summary ? <Text style={styles.cardText} numberOfLines={2}>{l.summary}</Text> : null}
+        <View style={styles.sectionRow}>
+          {user && user.role === 'teacher' ? (
+            <TouchableOpacity style={styles.newPost} onPress={() => navigation.navigate('NewPost')}>
+              <Text style={styles.newPostText}>+ نشر</Text>
             </TouchableOpacity>
+          ) : <View />}
+          <Text style={styles.sectionTitle}>أحدث المنشورات</Text>
+        </View>
+
+        {posts.length === 0 ? (
+          <Text style={styles.empty}>لا توجد منشورات بعد</Text>
+        ) : (
+          posts.map((p) => (
+            <View key={p.id} style={styles.card}>
+              <Text style={styles.author}>{p.author_name}</Text>
+              {p.title ? <Text style={styles.cardTitle}>{p.title}</Text> : null}
+              <Text style={styles.cardText}>{p.content}</Text>
+
+              <View style={styles.actions}>
+                <TouchableOpacity
+                  style={styles.action}
+                  onPress={() => navigation.navigate('Comments', { postId: p.id })}
+                >
+                  <Ionicons name="chatbubble-outline" size={20} color="#6B7280" />
+                  <Text style={styles.actionText}>{p.comments_count}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.action} onPress={() => toggleLike(p)}>
+                  <Ionicons
+                    name={p.liked ? 'heart' : 'heart-outline'}
+                    size={22}
+                    color={p.liked ? '#DC2626' : '#6B7280'}
+                  />
+                  <Text style={styles.actionText}>{p.likes_count}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           ))
         )}
       </ScrollView>
@@ -105,9 +150,16 @@ const styles = StyleSheet.create({
   shortcut: { alignItems: 'center', width: '23%' },
   iconBox: { width: 56, height: 56, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
   shortcutLabel: { marginTop: 6, fontSize: 12, color: '#374151' },
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', textAlign: 'right', marginTop: 24, color: '#111827' },
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 24 },
+  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#111827' },
+  newPost: { backgroundColor: '#0F6B7A', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
+  newPostText: { color: '#fff', fontWeight: 'bold' },
   card: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginTop: 10, borderWidth: 1, borderColor: '#E5E7EB' },
-  cardTitle: { fontWeight: 'bold', textAlign: 'right', fontSize: 15 },
-  cardText: { color: '#6B7280', textAlign: 'right', marginTop: 6 },
+  author: { fontWeight: 'bold', textAlign: 'right', color: '#0F6B7A', marginBottom: 6 },
+  cardTitle: { fontWeight: 'bold', textAlign: 'right', fontSize: 15, marginBottom: 4 },
+  cardText: { color: '#374151', textAlign: 'right', lineHeight: 22 },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 20, marginTop: 12 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  actionText: { color: '#6B7280' },
   empty: { textAlign: 'center', marginTop: 20, color: '#6B7280' },
 });
