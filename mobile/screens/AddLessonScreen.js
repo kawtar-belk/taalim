@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet, Alert,
+  View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet, Alert, Platform,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
 import { API_URL } from '../config';
 import { getSession } from '../auth';
-import * as DocumentPicker from 'expo-document-picker';
-import { Platform } from 'react-native';
 
 export default function AddLessonScreen({ navigation }) {
   const [levels, setLevels] = useState([]);
+  const [grades, setGrades] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [levelId, setLevelId] = useState(null);
+  const [gradeId, setGradeId] = useState(null);
   const [subjectId, setSubjectId] = useState(null);
   const [newSubject, setNewSubject] = useState('');
   const [title, setTitle] = useState('');
@@ -18,6 +19,7 @@ export default function AddLessonScreen({ navigation }) {
   const [videoUrl, setVideoUrl] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(null); // 'video' | 'pdf' | null
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -26,9 +28,15 @@ export default function AddLessonScreen({ navigation }) {
 
   useEffect(() => {
     if (!levelId) return;
-    setSubjectId(null);
-    fetch(`${API_URL}/subjects?level_id=${levelId}`).then((r) => r.json()).then(setSubjects).catch(() => {});
+    setGradeId(null); setSubjectId(null); setSubjects([]);
+    fetch(`${API_URL}/grades?level_id=${levelId}`).then((r) => r.json()).then(setGrades).catch(() => {});
   }, [levelId]);
+
+  useEffect(() => {
+    if (!gradeId) return;
+    setSubjectId(null);
+    fetch(`${API_URL}/subjects?grade_id=${gradeId}`).then((r) => r.json()).then(setSubjects).catch(() => {});
+  }, [gradeId]);
 
   async function authFetch(path, body) {
     const { token } = await getSession();
@@ -43,9 +51,9 @@ export default function AddLessonScreen({ navigation }) {
   }
 
   async function addSubject() {
-    if (!newSubject.trim() || !levelId) return;
+    if (!newSubject.trim() || !gradeId) return;
     try {
-      const s = await authFetch('/subjects', { level_id: levelId, name: newSubject.trim() });
+      const s = await authFetch('/subjects', { grade_id: gradeId, name: newSubject.trim() });
       setSubjects([...subjects, s]);
       setSubjectId(s.id);
       setNewSubject('');
@@ -53,41 +61,41 @@ export default function AddLessonScreen({ navigation }) {
       setError(e.message);
     }
   }
-const [uploading, setUploading] = useState(null); // 'video' | 'pdf' | null
 
-async function pickAndUpload(kind) {
-  setError(null);
-  const picked = await DocumentPicker.getDocumentAsync({
-    type: kind === 'video' ? 'video/*' : 'application/pdf',
-    copyToCacheDirectory: true,
-  });
-  if (picked.canceled) return;
-  const file = picked.assets[0];
-
-  setUploading(kind);
-  try {
-    const { token } = await getSession();
-    const form = new FormData();
-    if (Platform.OS === 'web') {
-      form.append('file', file.file); // objet File du navigateur
-    } else {
-      form.append('file', { uri: file.uri, name: file.name, type: file.mimeType });
-    }
-    const res = await fetch(`${API_URL}/upload`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` }, // pas de Content-Type, il se règle seul
-      body: form,
+  async function pickAndUpload(kind) {
+    setError(null);
+    const picked = await DocumentPicker.getDocumentAsync({
+      type: kind === 'video' ? 'video/*' : 'application/pdf',
+      copyToCacheDirectory: true,
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || 'Erreur upload');
-    if (kind === 'video') setVideoUrl(data.url);
-    else setPdfUrl(data.url);
-  } catch (e) {
-    setError(e.message);
-  } finally {
-    setUploading(null);
+    if (picked.canceled) return;
+    const file = picked.assets[0];
+
+    setUploading(kind);
+    try {
+      const { token } = await getSession();
+      const form = new FormData();
+      if (Platform.OS === 'web') {
+        form.append('file', file.file);
+      } else {
+        form.append('file', { uri: file.uri, name: file.name, type: file.mimeType });
+      }
+      const res = await fetch(`${API_URL}/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Erreur upload');
+      if (kind === 'video') setVideoUrl(data.url);
+      else setPdfUrl(data.url);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setUploading(null);
+    }
   }
-}
+
   async function handleSave() {
     setError(null);
     if (!subjectId || !title.trim()) {
@@ -119,7 +127,7 @@ async function pickAndUpload(kind) {
       </TouchableOpacity>
       <Text style={styles.title}>إضافة درس</Text>
 
-      <Text style={styles.label}>المستوى</Text>
+      <Text style={styles.label}>السلك</Text>
       <View style={styles.chips}>
         {levels.map((l) => (
           <TouchableOpacity
@@ -133,6 +141,23 @@ async function pickAndUpload(kind) {
       </View>
 
       {levelId ? (
+        <>
+          <Text style={styles.label}>السنة</Text>
+          <View style={styles.chips}>
+            {grades.map((g) => (
+              <TouchableOpacity
+                key={g.id}
+                style={[styles.chip, gradeId === g.id && styles.chipActive]}
+                onPress={() => setGradeId(g.id)}
+              >
+                <Text style={gradeId === g.id ? styles.chipTextActive : styles.chipText}>{g.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      {gradeId ? (
         <>
           <Text style={styles.label}>المادة</Text>
           <View style={styles.chips}>
@@ -151,7 +176,7 @@ async function pickAndUpload(kind) {
               <Text style={styles.addBtnText}>+ زيد</Text>
             </TouchableOpacity>
             <TextInput
-              style={[styles.input, { flex: 1, marginBottom: 0 }]}
+              style={[styles.input, { flex: 1, marginTop: 0 }]}
               placeholder="مادة جديدة"
               value={newSubject}
               onChangeText={setNewSubject}
@@ -182,17 +207,19 @@ async function pickAndUpload(kind) {
         value={pdfUrl}
         onChangeText={setPdfUrl}
       />
-<TouchableOpacity style={styles.uploadBtn} onPress={() => pickAndUpload('video')} disabled={!!uploading}>
-  <Text style={styles.uploadText}>
-    {uploading === 'video' ? '... جاري الرفع' : videoUrl ? '✓ تم رفع الفيديو' : '🎬 رفع فيديو من الجهاز'}
-  </Text>
-</TouchableOpacity>
 
-<TouchableOpacity style={styles.uploadBtn} onPress={() => pickAndUpload('pdf')} disabled={!!uploading}>
-  <Text style={styles.uploadText}>
-    {uploading === 'pdf' ? '... جاري الرفع' : pdfUrl ? '✓ تم رفع الملف' : '📄 رفع PDF من الجهاز'}
-  </Text>
-</TouchableOpacity>
+      <TouchableOpacity style={styles.uploadBtn} onPress={() => pickAndUpload('video')} disabled={!!uploading}>
+        <Text style={styles.uploadText}>
+          {uploading === 'video' ? '... جاري الرفع' : videoUrl ? '✓ تم رفع الفيديو' : '🎬 رفع فيديو من الجهاز'}
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.uploadBtn} onPress={() => pickAndUpload('pdf')} disabled={!!uploading}>
+        <Text style={styles.uploadText}>
+          {uploading === 'pdf' ? '... جاري الرفع' : pdfUrl ? '✓ تم رفع الملف' : '📄 رفع PDF من الجهاز'}
+        </Text>
+      </TouchableOpacity>
+
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <TouchableOpacity style={styles.button} onPress={handleSave} disabled={loading}>
@@ -216,9 +243,9 @@ const styles = StyleSheet.create({
   addBtn: { backgroundColor: '#E0F2F1', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 14 },
   addBtnText: { color: '#0F6B7A', fontWeight: 'bold' },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginTop: 12, borderWidth: 1, borderColor: '#E5E7EB' },
+  uploadBtn: { marginTop: 12, borderWidth: 1, borderColor: '#0F6B7A', borderStyle: 'dashed', borderRadius: 12, padding: 14, alignItems: 'center' },
+  uploadText: { color: '#0F6B7A', fontWeight: 'bold' },
   error: { color: 'red', textAlign: 'center', marginTop: 12 },
   button: { backgroundColor: '#0F6B7A', borderRadius: 12, padding: 15, alignItems: 'center', marginTop: 20, marginBottom: 40 },
   buttonText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  uploadBtn: { marginTop: 12, borderWidth: 1, borderColor: '#0F6B7A', borderStyle: 'dashed', borderRadius: 12, padding: 14, alignItems: 'center' },
-uploadText: { color: '#0F6B7A', fontWeight: 'bold' },
 });

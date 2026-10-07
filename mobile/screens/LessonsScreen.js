@@ -42,6 +42,12 @@ export default function LessonsScreen({ route, navigation }) {
           )}
         />
       )}
+      <TouchableOpacity
+  style={{ backgroundColor: '#0F6B7A', borderRadius: 12, padding: 14, alignItems: 'center', marginTop: 8 }}
+  onPress={() => navigation.navigate('Exercises', { subjectId, subjectName })}
+>
+  <Text style={{ color: '#fff', fontWeight: 'bold' }}>عرض التمارين</Text>
+</TouchableOpacity>
     </View>
   );
 }

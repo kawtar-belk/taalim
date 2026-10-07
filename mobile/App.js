@@ -12,6 +12,12 @@ import LessonDetailScreen from './screens/LessonDetailScreen';
 import AddLessonScreen from './screens/AddLessonScreen';
 import NewPostScreen from './screens/NewPostScreen';
 import CommentsScreen from './screens/CommentsScreen';
+import GroupsScreen from './screens/GroupsScreen';
+import ChatScreen from './screens/ChatScreen';
+import AIChatScreen from './screens/AIChatScreen';
+import GradesScreen from './screens/GradesScreen';
+import ExercisesScreen from './screens/ExercisesScreen';
+import AddExerciseScreen from './screens/AddExerciseScreen';
 const Stack = createNativeStackNavigator();
 
 export default function App() {
@@ -44,6 +50,12 @@ export default function App() {
         <Stack.Screen name="AddLesson" component={AddLessonScreen} />
         <Stack.Screen name="NewPost" component={NewPostScreen} />
         <Stack.Screen name="Comments" component={CommentsScreen} />
+        <Stack.Screen name="Groups" component={GroupsScreen} />
+        <Stack.Screen name="Grades" component={GradesScreen} />
+<Stack.Screen name="Chat" component={ChatScreen} />
+<Stack.Screen name="AIChat" component={AIChatScreen} />
+<Stack.Screen name="Exercises" component={ExercisesScreen} />
+<Stack.Screen name="AddExercise" component={AddExerciseScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
