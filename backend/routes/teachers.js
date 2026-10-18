@@ -21,9 +21,12 @@ router.get('/teachers', async (req, res) => {
   try {
     const user = optionalUser(req);
     const result = await pool.query(
-      `SELECT u.id, u.full_name,
+      `SELECT u.id, u.full_name, u.avatar_url, u.bio,
               (SELECT COUNT(*) FROM follows WHERE teacher_id = u.id)::int AS followers_count,
               (SELECT COUNT(*) FROM lessons WHERE teacher_id = u.id)::int AS lessons_count,
+              (SELECT ROUND(AVG(rating)::numeric, 1)::float FROM teacher_ratings WHERE teacher_id = u.id) AS rating,
+              (SELECT COUNT(*) FROM teacher_ratings WHERE teacher_id = u.id)::int AS ratings_count,
+              COALESCE(NULLIF(u.specialty, ''), (SELECT string_agg(DISTINCT s.name, ', ') FROM lessons l JOIN subjects s ON s.id = l.subject_id WHERE l.teacher_id = u.id)) AS subjects,
               EXISTS (SELECT 1 FROM follows WHERE teacher_id = u.id AND follower_id = $1) AS following
        FROM users u
        WHERE u.role = 'teacher'

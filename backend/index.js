@@ -7,6 +7,10 @@ const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 const pool = require('./db');
 
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET manquant dans .env');
+}
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -24,6 +28,8 @@ app.use('/api', require('./routes/upload'));
 app.use('/api', require('./routes/groups'));
 app.use('/api', require('./routes/ai'));
 app.use('/api', require('./routes/exercises'));
+app.use('/api', require('./routes/profile'));
+app.use('/', require('./routes/seo'));
 
 // ---------- WebSocket (chat en temps réel) ----------
 const server = http.createServer(app);
@@ -42,36 +48,45 @@ io.use((socket, next) => {
 io.on('connection', (socket) => {
   // Rejoindre la "salle" d'un groupe (si membre)
   socket.on('join', async (groupId) => {
-    const m = await pool.query(
-      'SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2',
-      [groupId, socket.user.id]
-    );
-    if (m.rows.length > 0) socket.join('group:' + groupId);
+    try {
+      const m = await pool.query(
+        'SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2',
+        [groupId, socket.user.id]
+      );
+      if (m.rows.length > 0) socket.join('group:' + groupId);
+    } catch (err) {
+      console.error(err);
+    }
   });
 
   // Envoyer un message
-  socket.on('message', async ({ groupId, content }) => {
-    if (!content || !content.trim()) return;
-    const m = await pool.query(
-      'SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2',
-      [groupId, socket.user.id]
-    );
-    if (m.rows.length === 0) return;
+  socket.on('message', async ({ groupId, content } = {}) => {
+    try {
+      if (!content || !content.trim()) return;
 
-    const saved = await pool.query(
-      'INSERT INTO messages (group_id, user_id, content) VALUES ($1, $2, $3) RETURNING id, created_at',
-      [groupId, socket.user.id, content.trim()]
-    );
-    const u = await pool.query('SELECT full_name FROM users WHERE id = $1', [socket.user.id]);
+      const m = await pool.query(
+        'SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2',
+        [groupId, socket.user.id]
+      );
+      if (m.rows.length === 0) return;
 
-    io.to('group:' + groupId).emit('message', {
-      id: saved.rows[0].id,
-      group_id: groupId,
-      user_id: socket.user.id,
-      author_name: u.rows[0].full_name,
-      content: content.trim(),
-      created_at: saved.rows[0].created_at,
-    });
+      const saved = await pool.query(
+        'INSERT INTO messages (group_id, user_id, content) VALUES ($1, $2, $3) RETURNING id, created_at',
+        [groupId, socket.user.id, content.trim()]
+      );
+      const u = await pool.query('SELECT full_name FROM users WHERE id = $1', [socket.user.id]);
+
+      io.to('group:' + groupId).emit('message', {
+        id: saved.rows[0].id,
+        group_id: groupId,
+        user_id: socket.user.id,
+        author_name: u.rows[0].full_name,
+        content: content.trim(),
+        created_at: saved.rows[0].created_at,
+      });
+    } catch (err) {
+      console.error(err);
+    }
   });
 });
 

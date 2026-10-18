@@ -170,6 +170,7 @@ router.get('/me/stats', requireAuth, async (req, res) => {
     );
     const totalLessons = total.rows[0].n;
     const completed = done.rows[0].n;
+    const fol = await pool.query('SELECT COUNT(*)::int AS n FROM follows WHERE teacher_id = $1', [req.user.id]);
     res.json({
       total_lessons: totalLessons,
       completed_lessons: completed,

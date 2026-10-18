@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, TextInput, FlatList, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../config';
-
+import BackHeader from '../components/BackHeader';
 const THEMES = [
   { bg: '#DBEAFE', icon: '#2563EB' },
   { bg: '#DCFCE7', icon: '#16A34A' },
@@ -19,7 +19,7 @@ export default function LevelsScreen({ navigation }) {
   useEffect(() => {
     fetch(`${API_URL}/levels`)
       .then((r) => r.json())
-      .then(setLevels)
+      .then((d) => Array.isArray(d) && setLevels(d))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -43,7 +43,7 @@ export default function LevelsScreen({ navigation }) {
           onChangeText={setQ}
         />
       </View>
-
+<BackHeader navigation={navigation} />
       <FlatList
         data={filtered}
         keyExtractor={(l) => String(l.id)}

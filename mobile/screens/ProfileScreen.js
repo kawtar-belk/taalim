@@ -1,9 +1,12 @@
 import { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../config';
 import { getSession, clearSession } from '../auth';
-
+import Avatar from '../components/Avatar';
+import { colors, card } from '../theme';
+import BackHeader from '../components/BackHeader';
 export default function ProfileScreen({ navigation }) {
   const [user, setUser] = useState(null);
   const [stats, setStats] = useState(null);
@@ -11,13 +14,13 @@ export default function ProfileScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       (async () => {
-        const { token, user } = await getSession();
-        setUser(user);
+        const { token, user: local } = await getSession();
+        setUser(local);
         if (!token) return;
         try {
-          const res = await fetch(`${API_URL}/me/stats`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
+          const me = await fetch(`${API_URL}/me`, { headers: { Authorization: `Bearer ${token}` } });
+          if (me.ok) setUser(await me.json());
+          const res = await fetch(`${API_URL}/me/stats`, { headers: { Authorization: `Bearer ${token}` } });
           if (res.ok) setStats(await res.json());
         } catch (e) {}
       })();
@@ -29,93 +32,110 @@ export default function ProfileScreen({ navigation }) {
     navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Login' }] }));
   }
 
-  const isStudent = user && user.role === 'student';
+  const isTeacher = user && user.role === 'teacher';
+  const tiles = stats ? [
+    { n: stats.completed_lessons, label: 'دروس مكتملة', icon: 'book-outline' },
+    { n: stats.exercises_done, label: 'تمارين مجابة', icon: 'checkmark-done-outline' },
+    { n: stats.following_count, label: 'أساتذة متابَعون', icon: 'people-outline' },
+    { n: stats.exercises_correct, label: 'إجابات صحيحة', icon: 'star-outline' },
+  ] : [];
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{user ? user.full_name.charAt(0).toUpperCase() : '?'}</Text>
+      <BackHeader navigation={navigation} />
+      <View style={styles.top}>
+        <TouchableOpacity onPress={() => navigation.navigate('EditProfile')}>
+          <Ionicons name="create-outline" size={24} color={colors.primary} />
+        </TouchableOpacity>
       </View>
-      <Text style={styles.name}>{user ? user.full_name : ''}</Text>
-      <Text style={styles.role}>{user ? (user.role === 'teacher' ? 'أستاذ' : 'تلميذ') : ''}</Text>
-      <Text style={styles.email}>{user ? user.email : ''}</Text>
 
-      {isStudent && stats ? (
-        <View style={styles.statsBox}>
+      <View style={styles.center}>
+        <Avatar name={user ? user.full_name : '?'} uri={user ? user.avatar_url : null} size={100} />
+        <Text style={styles.name}>{user ? user.full_name : ''}</Text>
+        <Text style={styles.role}>{isTeacher ? 'أستاذ' : 'تلميذ'}</Text>
+        {user && (user.specialty || user.study_level) ? (
+  <Text style={styles.bio}>{user.role === 'teacher' ? user.specialty : user.study_level}</Text>
+) : null}
+        {user && user.bio ? <Text style={styles.bio}>{user.bio}</Text> : null}
+      </View>
+
+      {!isTeacher && stats ? (
+        <View style={styles.progressBox}>
           <View style={styles.progressRow}>
-            <Text style={styles.progressPct}>{stats.progress}%</Text>
+            <Text style={styles.pct}>{stats.progress}%</Text>
             <Text style={styles.progressLabel}>تقدمي الدراسي</Text>
           </View>
           <View style={styles.bar}>
             <View style={[styles.barFill, { width: `${stats.progress}%` }]} />
           </View>
-            <View style={styles.tile}>
-  <Text style={styles.tileNum}>{stats.exercises_done}</Text>
-  <Text style={styles.tileLabel}>تمارين مجابة</Text>
-</View>
-          <View style={styles.tiles}>
-            <View style={styles.tile}>
-              <Text style={styles.tileNum}>{stats.following_count}</Text>
-              <Text style={styles.tileLabel}>أساتذة متابَعون</Text>
-            </View>
-            <View style={styles.tile}>
-              <Text style={styles.tileNum}>{stats.completed_lessons}</Text>
-              <Text style={styles.tileLabel}>دروس مكتملة</Text>
-            </View>
-          </View>
         </View>
       ) : null}
 
-      {user && user.role === 'teacher' ? (
-        <TouchableOpacity style={styles.addLesson} onPress={() => navigation.navigate('AddLesson')}>
-          <Text style={styles.addLessonText}>+ إضافة درس</Text>
-        </TouchableOpacity>
+      {!isTeacher ? (
+        <View style={styles.grid}>
+          {tiles.map((t) => (
+            <View key={t.label} style={styles.tile}>
+              <Ionicons name={t.icon} size={22} color={colors.primary} />
+              <Text style={styles.tileNum}>{t.n}</Text>
+              <Text style={styles.tileLabel}>{t.label}</Text>
+            </View>
+          ))}
+        </View>
       ) : null}
 
-      <TouchableOpacity style={styles.addLesson} onPress={() => navigation.navigate('Groups')}>
-        <Text style={styles.addLessonText}>💬 المجموعات</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.addLesson} onPress={() => navigation.navigate('AIChat')}>
-        <Text style={styles.addLessonText}>🤖 المساعد الذكي</Text>
-      </TouchableOpacity>
+      <View style={styles.menu}>
+        {isTeacher ? (
+          <MenuItem icon="add-circle-outline" label="إضافة درس" onPress={() => navigation.navigate('AddLesson')} />
+        ) : null}
+        <MenuItem icon="chatbubbles-outline" label="المجموعات" onPress={() => navigation.navigate('Groups')} />
+        <MenuItem icon="sparkles-outline" label="المساعد الذكي" onPress={() => navigation.navigate('AIChat')} />
+      </View>
 
       <TouchableOpacity style={styles.logout} onPress={handleLogout}>
         <Text style={styles.logoutText}>تسجيل الخروج</Text>
+        <Ionicons name="log-out-outline" size={20} color={colors.danger} />
       </TouchableOpacity>
     </ScrollView>
   );
 }
 
+function MenuItem({ icon, label, onPress }) {
+  return (
+    <TouchableOpacity style={styles.item} onPress={onPress}>
+      <Ionicons name="chevron-back" size={20} color={colors.muted} />
+      <Text style={styles.itemText}>{label}</Text>
+      <View style={styles.itemIcon}>
+        <Ionicons name={icon} size={20} color={colors.primary} />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  content: { paddingTop: 80, alignItems: 'center', paddingBottom: 40 },
-  avatar: {
-    width: 90, height: 90, borderRadius: 45, backgroundColor: '#0F6B7A',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  avatarText: { color: '#fff', fontSize: 36, fontWeight: 'bold' },
-  name: { fontSize: 22, fontWeight: 'bold', marginTop: 14 },
-  role: { color: '#0F6B7A', marginTop: 4, fontWeight: '600' },
-  email: { color: '#6B7280', marginTop: 4 },
-  statsBox: { width: '90%', marginTop: 28 },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  progressLabel: { fontWeight: 'bold', color: '#111827' },
-  progressPct: { color: '#0F6B7A', fontWeight: 'bold' },
-  bar: { height: 10, backgroundColor: '#E5E7EB', borderRadius: 5, overflow: 'hidden' },
-  barFill: { height: 10, backgroundColor: '#0F6B7A', borderRadius: 5 },
-  tiles: { flexDirection: 'row-reverse', gap: 12, marginTop: 16 },
-  tile: {
-    flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 16, alignItems: 'center',
-    borderWidth: 1, borderColor: '#E5E7EB',
-  },
-  tileNum: { fontSize: 24, fontWeight: 'bold', color: '#0F6B7A' },
-  tileLabel: { color: '#6B7280', marginTop: 4, fontSize: 12 },
-  addLesson: { marginTop: 16, backgroundColor: '#0F6B7A', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 40 },
-  addLessonText: { color: '#fff', fontWeight: 'bold' },
+  container: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingTop: 50, paddingBottom: 40, paddingHorizontal: 16 },
+  top: { flexDirection: 'row', justifyContent: 'flex-end' },
+  center: { alignItems: 'center', marginTop: 4 },
+  name: { fontSize: 22, fontWeight: 'bold', marginTop: 12, color: colors.text },
+  role: { color: colors.muted, marginTop: 4 },
+  bio: { color: colors.muted, marginTop: 6, textAlign: 'center' },
+  progressBox: { ...card, padding: 16, marginTop: 24 },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
+  progressLabel: { fontWeight: 'bold' },
+  pct: { color: colors.primary, fontWeight: 'bold' },
+  bar: { height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' },
+  barFill: { height: 8, backgroundColor: colors.primary, borderRadius: 4 },
+  grid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 16, gap: 12 },
+  tile: { ...card, width: '47%', padding: 16, alignItems: 'center' },
+  tileNum: { fontSize: 24, fontWeight: 'bold', color: colors.text, marginTop: 6 },
+  tileLabel: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  menu: { ...card, marginTop: 20, padding: 6 },
+  item: { flexDirection: 'row', alignItems: 'center', padding: 12 },
+  itemText: { flex: 1, textAlign: 'right', marginHorizontal: 12, fontSize: 15, color: colors.text },
+  itemIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primarySoft, justifyContent: 'center', alignItems: 'center' },
   logout: {
-    marginTop: 24, borderWidth: 1, borderColor: '#DC2626', borderRadius: 12,
-    paddingVertical: 12, paddingHorizontal: 40,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 20,
+    borderWidth: 1, borderColor: colors.danger, borderRadius: 14, padding: 14,
   },
-  logoutText: { color: '#DC2626', fontWeight: 'bold' },
+  logoutText: { color: colors.danger, fontWeight: 'bold' },
 });

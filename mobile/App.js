@@ -18,7 +18,30 @@ import AIChatScreen from './screens/AIChatScreen';
 import GradesScreen from './screens/GradesScreen';
 import ExercisesScreen from './screens/ExercisesScreen';
 import AddExerciseScreen from './screens/AddExerciseScreen';
+import EditProfileScreen from './screens/EditProfileScreen';
+import TeacherProfileScreen from './screens/TeacherProfileScreen';
+
 const Stack = createNativeStackNavigator();
+
+const linking = {
+  prefixes: ['https://app.korapes.com'],
+  config: {
+    screens: {
+      Post: 'post/:postId',
+      Login: 'login',
+      Register: 'register',
+      Main: {
+        screens: {
+          Home: '',
+          Posts: 'posts',
+          Levels: 'levels',
+          Teachers: 'teachers',
+          Profile: 'profile',
+        },
+      },
+    },
+  },
+};
 
 export default function App() {
   const [initialRoute, setInitialRoute] = useState(null);
@@ -26,8 +49,8 @@ export default function App() {
   // Si un token existe déjà, on va directement à l'accueil
   useEffect(() => {
     getSession()
-      .then((s) => setInitialRoute(s.token ? 'Main' : 'Login'))
-      .catch(() => setInitialRoute('Login'));
+      .then(() => setInitialRoute('Main'))
+      .catch(() => setInitialRoute('Main'));
   }, []);
 
   if (!initialRoute) {
@@ -39,7 +62,7 @@ export default function App() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer linking={linking}>
       <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
@@ -52,10 +75,12 @@ export default function App() {
         <Stack.Screen name="Comments" component={CommentsScreen} />
         <Stack.Screen name="Groups" component={GroupsScreen} />
         <Stack.Screen name="Grades" component={GradesScreen} />
-<Stack.Screen name="Chat" component={ChatScreen} />
-<Stack.Screen name="AIChat" component={AIChatScreen} />
-<Stack.Screen name="Exercises" component={ExercisesScreen} />
-<Stack.Screen name="AddExercise" component={AddExerciseScreen} />
+        <Stack.Screen name="Chat" component={ChatScreen} />
+        <Stack.Screen name="AIChat" component={AIChatScreen} />
+        <Stack.Screen name="Exercises" component={ExercisesScreen} />
+        <Stack.Screen name="AddExercise" component={AddExerciseScreen} />
+        <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+        <Stack.Screen name="TeacherProfile" component={TeacherProfileScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
